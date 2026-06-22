@@ -1,5 +1,6 @@
-const User = require('../models/User');
+const prisma = require('../prismaClient');
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 
 // Generate JWT token
 const generateToken = (userId) => {
@@ -16,7 +17,12 @@ exports.register = async (req, res) => {
     const { username, email, password, role, firstName, lastName, phone } = req.body;
 
     // Check if user already exists
-    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        OR: [{ email }, { username }]
+      }
+    });
+
     if (existingUser) {
       return res.status(400).json({ 
         success: false, 
@@ -24,19 +30,23 @@ exports.register = async (req, res) => {
       });
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     // Create new user
-    const user = await User.create({
-      username,
-      email,
-      password,
-      role: role || 'student',
-      firstName,
-      lastName,
-      phone
+    const user = await prisma.user.create({
+      data: {
+        username,
+        email,
+        password: hashedPassword,
+        role: role || 'student',
+        firstName,
+        lastName,
+        phone
+      }
     });
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user.id);
 
     res.status(201).json({
       success: true,
@@ -44,7 +54,7 @@ exports.register = async (req, res) => {
       data: {
         token,
         user: {
-          id: user._id,
+          id: user.id,
           username: user.username,
           email: user.email,
           role: user.role,
@@ -70,8 +80,10 @@ exports.login = async (req, res) => {
     const { username, password } = req.body;
 
     // Check if user exists
-    const user = await User.findOne({ 
-      $or: [{ username }, { email: username }] 
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [{ username }, { email: username }]
+      }
     });
 
     if (!user) {
@@ -90,7 +102,7 @@ exports.login = async (req, res) => {
     }
 
     // Verify password
-    const isMatch = await user.comparePassword(password);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ 
         success: false, 
@@ -99,7 +111,7 @@ exports.login = async (req, res) => {
     }
 
     // Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user.id);
 
     res.json({
       success: true,
@@ -107,7 +119,7 @@ exports.login = async (req, res) => {
       data: {
         token,
         user: {
-          id: user._id,
+          id: user.id,
           username: user.username,
           email: user.email,
           role: user.role,
@@ -130,7 +142,21 @@ exports.login = async (req, res) => {
 // @access  Private
 exports.getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select('-password');
+    const user = await prisma.user.findUnique({
+      where: { id: req.userId },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        role: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    });
     
     res.json({
       success: true,
@@ -152,7 +178,7 @@ exports.updateProfile = async (req, res) => {
   try {
     const { firstName, lastName, phone, password } = req.body;
     
-    const user = await User.findById(req.userId);
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
     
     if (!user) {
       return res.status(404).json({
@@ -161,28 +187,31 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    if (firstName) user.firstName = firstName;
-    if (lastName) user.lastName = lastName;
-    if (phone !== undefined) user.phone = phone; // Allow clearing phone
+    const updateData = {};
+    if (firstName) updateData.firstName = firstName;
+    if (lastName) updateData.lastName = lastName;
+    if (phone !== undefined) updateData.phone = phone;
     
-    // Update password if provided
     if (password && password.trim().length > 0) {
-      user.password = password;
+      updateData.password = await bcrypt.hash(password, 10);
     }
 
-    await user.save();
+    const updatedUser = await prisma.user.update({
+      where: { id: req.userId },
+      data: updateData
+    });
 
     res.json({
       success: true,
       message: 'Profile updated successfully',
       data: {
-        id: user._id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phone: user.phone
+        id: updatedUser.id,
+        username: updatedUser.username,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        firstName: updatedUser.firstName,
+        lastName: updatedUser.lastName,
+        phone: updatedUser.phone
       }
     });
   } catch (error) {

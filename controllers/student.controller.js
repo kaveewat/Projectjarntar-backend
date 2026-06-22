@@ -1,4 +1,4 @@
-const Student = require('../models/Student');
+const prisma = require('../prismaClient');
 
 // @desc    Get all students
 // @route   GET /api/students
@@ -6,22 +6,25 @@ const Student = require('../models/Student');
 exports.getAllStudents = async (req, res) => {
   try {
     const { faculty, department, year, status, search } = req.query;
-    let query = {};
+    let where = {};
 
-    if (faculty) query.faculty = faculty;
-    if (department) query.department = department;
-    if (year) query.year = parseInt(year);
-    if (status) query.status = status;
+    if (faculty) where.faculty = faculty;
+    if (department) where.department = department;
+    if (year) where.year = parseInt(year);
+    if (status) where.status = status;
     
     if (search) {
-      query.$or = [
-        { first_name: { $regex: search, $options: 'i' } },
-        { last_name: { $regex: search, $options: 'i' } },
-        { student_id: { $regex: search, $options: 'i' } }
+      where.OR = [
+        { first_name: { contains: search } },
+        { last_name: { contains: search } },
+        { student_id: { contains: search } }
       ];
     }
 
-    const students = await Student.find(query).sort({ student_id: -1 });
+    const students = await prisma.student.findMany({
+      where,
+      orderBy: { student_id: 'desc' }
+    });
     
     res.json({
       success: true,
@@ -42,7 +45,9 @@ exports.getAllStudents = async (req, res) => {
 // @access  Private
 exports.getStudent = async (req, res) => {
   try {
-    const student = await Student.findById(req.params.id);
+    const student = await prisma.student.findUnique({
+      where: { id: parseInt(req.params.id) }
+    });
     
     if (!student) {
       return res.status(404).json({ 
@@ -69,7 +74,13 @@ exports.getStudent = async (req, res) => {
 // @access  Private (Admin)
 exports.createStudent = async (req, res) => {
   try {
-    const student = await Student.create(req.body);
+    // If req.body contains relations or needs int casting, we might need to adjust here.
+    // For now, we assume body perfectly matches the schema data.
+    const data = { ...req.body };
+    if (data.year) data.year = parseInt(data.year);
+    if (data.userId) data.userId = parseInt(data.userId);
+
+    const student = await prisma.student.create({ data });
     
     res.status(201).json({
       success: true,
@@ -77,7 +88,7 @@ exports.createStudent = async (req, res) => {
       data: student
     });
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === 'P2002') {
       return res.status(400).json({ 
         success: false, 
         message: 'Student ID or Email already exists' 
@@ -96,18 +107,14 @@ exports.createStudent = async (req, res) => {
 // @access  Private (Admin/Student)
 exports.updateStudent = async (req, res) => {
   try {
-    const student = await Student.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
-    
-    if (!student) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Student not found' 
-      });
-    }
+    const data = { ...req.body };
+    if (data.year) data.year = parseInt(data.year);
+    if (data.userId) data.userId = parseInt(data.userId);
+
+    const student = await prisma.student.update({
+      where: { id: parseInt(req.params.id) },
+      data
+    });
     
     res.json({
       success: true,
@@ -115,6 +122,12 @@ exports.updateStudent = async (req, res) => {
       data: student
     });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Student not found' 
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Error updating student',
@@ -128,20 +141,21 @@ exports.updateStudent = async (req, res) => {
 // @access  Private (Admin)
 exports.deleteStudent = async (req, res) => {
   try {
-    const student = await Student.findByIdAndDelete(req.params.id);
-    
-    if (!student) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Student not found' 
-      });
-    }
+    await prisma.student.delete({
+      where: { id: parseInt(req.params.id) }
+    });
     
     res.json({
       success: true,
       message: 'Student deleted successfully'
     });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Student not found' 
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Error deleting student',
@@ -155,7 +169,9 @@ exports.deleteStudent = async (req, res) => {
 // @access  Private
 exports.getStudentByCode = async (req, res) => {
   try {
-    const student = await Student.findOne({ student_id: req.params.student_id });
+    const student = await prisma.student.findUnique({
+      where: { student_id: req.params.student_id }
+    });
     
     if (!student) {
       return res.status(404).json({ 

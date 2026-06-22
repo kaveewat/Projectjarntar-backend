@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  username        String    @unique
+  email           String    @unique
+  password        String
+  role            String    @default("student") // 'admin', 'student', 'advisor', 'alumni'
+  firstName       String
+  lastName        String
+  phone           String?
+  isActive        Boolean   @default(true)
+
+  // One-to-One relations
+  studentProfile  Student?
+  alumniProfile   Alumni?
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Student {
+  id          Int       @id @default(autoincrement())
+  student_id  String    @unique
+  first_name  String
+  last_name   String
+  faculty     String
+  department  String
+  year        Int
+  email       String    @unique
+  phone       String?
+  status      String    @default("Active") // 'Active', 'Graduated', 'Suspended'
+  
+  userId      Int       @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Many-to-Many
+  projects    GraduateProject[] @relation("ProjectStudents")
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Alumni {
+  id                   Int       @id @default(autoincrement())
+  alumni_id            String    @unique
+  first_name           String
+  last_name            String
+  faculty              String
+  department           String
+  graduation_year      Int
+  workplace            String?
+  position             String?
+  
+  // JSON field for complex contact info
+  contact_info         Json?
+  
+  portfolio            String?
+  photo_url            String?
+  employment_status    String?   @default("employed") // 'employed', 'seeking', 'studying', 'entrepreneur', 'other'
+  interested_job_types Json?
+
+  userId               Int       @unique
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model Advisor {
+  id             Int       @id @default(autoincrement())
+  advisor_id     String    @unique
+  name           String
+  faculty        String
+  department     String
+  email          String
+  phone          String?
+  specialization Json?
+  isActive       Boolean   @default(true)
+
+  // One-to-Many
+  projects       GraduateProject[]
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model GraduateProject {
+  id           Int      @id @default(autoincrement())
+  project_id   String   @unique
+  title_th     String
+  title_en     String
+  description  String   @db.Text
+  year         Int
+  project_type String   @default("Group") // 'Individual', 'Group'
+  document_url String?
+  tags         Json?
+  status       String   @default("Draft") // 'Draft', 'Approved', 'Completed'
+  has_award    Boolean  @default(false)
+  award_name   String?
+  faculty      String
+  department   String
+
+  // Relations
+  advisorId    Int
+  advisor      Advisor  @relation(fields: [advisorId], references: [id])
+
+  members      Student[] @relation("ProjectStudents")
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

@@ -1,38 +1,45 @@
-const mongoose = require('mongoose');
-const dotenv = require('dotenv');
-const User = require('./models/User');
+const prisma = require('./prismaClient');
+const bcrypt = require('bcryptjs');
 
-dotenv.config();
+async function main() {
+  console.log('Connected to DB');
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/student-database')
-  .then(async () => {
-    console.log('Connected to DB');
-
-    const roles = ['admin', 'teacher', 'student', 'alumni'];
+  const roles = ['admin', 'advisor', 'student', 'alumni'];
+  
+  for (const role of roles) {
+    const username = `${role}1`;
+    const email = `${role}1@example.com`;
     
-    for (const role of roles) {
-      const username = `${role}1`;
-      const email = `${role}1@example.com`;
-      const existing = await User.findOne({ username });
-      if (!existing) {
-        await User.create({
+    const existing = await prisma.user.findUnique({ where: { username } });
+    
+    if (!existing) {
+      const hashedPassword = await bcrypt.hash('password123', 10);
+      
+      await prisma.user.create({
+        data: {
           username,
           email,
-          password: 'password123',
+          password: hashedPassword,
           role,
-          firstName: `Test`,
+          firstName: 'Test',
           lastName: role.charAt(0).toUpperCase() + role.slice(1)
-        });
-        console.log(`Created user: ${username} / password123`);
-      } else {
-        console.log(`User ${username} already exists.`);
-      }
+        }
+      });
+      console.log(`Created user: ${username} / password123`);
+    } else {
+      console.log(`User ${username} already exists.`);
     }
-    
-    console.log('Done creating test accounts.');
-    mongoose.disconnect();
+  }
+  
+  console.log('Done creating test accounts.');
+}
+
+main()
+  .then(async () => {
+    await prisma.$disconnect();
   })
-  .catch(err => {
-    console.error('Error:', err);
+  .catch(async (e) => {
+    console.error('Error:', e);
+    await prisma.$disconnect();
     process.exit(1);
   });

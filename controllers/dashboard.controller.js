@@ -1,31 +1,17 @@
-const Student = require('../models/Student');
-const Alumni = require('../models/Alumni');
-const GraduateProject = require('../models/GraduateProject');
+const prisma = require('../prismaClient');
 
 // @desc    Get dashboard statistics
 // @route   GET /api/dashboard/stats
 // @access  Private
 exports.getDashboardStats = async (req, res) => {
   try {
-    // Total students count
-    const totalStudents = await Student.countDocuments();
+    const totalStudents = await prisma.student.count();
+    const graduatedStudents = await prisma.student.count({ where: { status: 'Graduated' } });
+    const totalAlumni = await prisma.alumni.count();
+    const totalProjects = await prisma.graduateProject.count();
+    const awardedProjects = await prisma.graduateProject.count({ where: { has_award: true } });
+    const activeStudents = await prisma.student.count({ where: { status: 'Active' } });
     
-    // Graduated students count
-    const graduatedStudents = await Student.countDocuments({ status: 'Graduated' });
-    
-    // Total alumni count
-    const totalAlumni = await Alumni.countDocuments();
-    
-    // Total projects count
-    const totalProjects = await GraduateProject.countDocuments();
-    
-    // Projects with awards
-    const awardedProjects = await GraduateProject.countDocuments({ has_award: true });
-    
-    // Active students
-    const activeStudents = await Student.countDocuments({ status: 'Active' });
-    
-    // Calculate graduation rate
     const graduationRate = totalStudents > 0 
       ? ((graduatedStudents / totalStudents) * 100).toFixed(2)
       : 0;
@@ -56,24 +42,22 @@ exports.getDashboardStats = async (req, res) => {
 // @access  Private
 exports.getAlumniByFaculty = async (req, res) => {
   try {
-    const alumniByFaculty = await Alumni.aggregate([
-      {
-        $group: {
-          _id: '$faculty',
-          count: { $sum: 1 }
-        }
+    const grouped = await prisma.alumni.groupBy({
+      by: ['faculty'],
+      _count: {
+        faculty: true
       },
-      {
-        $project: {
-          faculty: '$_id',
-          count: 1,
-          _id: 0
+      orderBy: {
+        _count: {
+          faculty: 'desc'
         }
-      },
-      {
-        $sort: { count: -1 }
       }
-    ]);
+    });
+
+    const alumniByFaculty = grouped.map(g => ({
+      faculty: g.faculty,
+      count: g._count.faculty
+    }));
 
     res.json({
       success: true,
@@ -93,24 +77,20 @@ exports.getAlumniByFaculty = async (req, res) => {
 // @access  Private
 exports.getAlumniByYear = async (req, res) => {
   try {
-    const alumniByYear = await Alumni.aggregate([
-      {
-        $group: {
-          _id: '$graduation_year',
-          count: { $sum: 1 }
-        }
+    const grouped = await prisma.alumni.groupBy({
+      by: ['graduation_year'],
+      _count: {
+        graduation_year: true
       },
-      {
-        $project: {
-          year: '$_id',
-          count: 1,
-          _id: 0
-        }
-      },
-      {
-        $sort: { year: 1 }
+      orderBy: {
+        graduation_year: 'asc'
       }
-    ]);
+    });
+
+    const alumniByYear = grouped.map(g => ({
+      year: g.graduation_year,
+      count: g._count.graduation_year
+    }));
 
     res.json({
       success: true,
@@ -130,24 +110,22 @@ exports.getAlumniByYear = async (req, res) => {
 // @access  Private
 exports.getStudentsByFaculty = async (req, res) => {
   try {
-    const studentsByFaculty = await Student.aggregate([
-      {
-        $group: {
-          _id: '$faculty',
-          count: { $sum: 1 }
-        }
+    const grouped = await prisma.student.groupBy({
+      by: ['faculty'],
+      _count: {
+        faculty: true
       },
-      {
-        $project: {
-          faculty: '$_id',
-          count: 1,
-          _id: 0
+      orderBy: {
+        _count: {
+          faculty: 'desc'
         }
-      },
-      {
-        $sort: { count: -1 }
       }
-    ]);
+    });
+
+    const studentsByFaculty = grouped.map(g => ({
+      faculty: g.faculty,
+      count: g._count.faculty
+    }));
 
     res.json({
       success: true,
@@ -167,10 +145,17 @@ exports.getStudentsByFaculty = async (req, res) => {
 // @access  Private
 exports.getRecentAlumni = async (req, res) => {
   try {
-    const recentAlumni = await Alumni.find()
-      .sort({ updatedAt: -1 })
-      .limit(10)
-      .select('first_name last_name workplace position updatedAt');
+    const recentAlumni = await prisma.alumni.findMany({
+      orderBy: { updatedAt: 'desc' },
+      take: 10,
+      select: {
+        first_name: true,
+        last_name: true,
+        workplace: true,
+        position: true,
+        updatedAt: true
+      }
+    });
 
     res.json({
       success: true,
@@ -190,10 +175,16 @@ exports.getRecentAlumni = async (req, res) => {
 // @access  Private
 exports.getAwardedProjects = async (req, res) => {
   try {
-    const awardedProjects = await GraduateProject.find({ has_award: true })
-      .populate('members', 'first_name last_name')
-      .sort({ year: -1 })
-      .limit(10);
+    const awardedProjects = await prisma.graduateProject.findMany({
+      where: { has_award: true },
+      include: {
+        members: {
+          select: { first_name: true, last_name: true }
+        }
+      },
+      orderBy: { year: 'desc' },
+      take: 10
+    });
 
     res.json({
       success: true,

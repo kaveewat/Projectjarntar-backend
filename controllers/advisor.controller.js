@@ -1,4 +1,4 @@
-const Advisor = require('../models/Advisor');
+const prisma = require('../prismaClient');
 
 // @desc    Get all advisors
 // @route   GET /api/advisors
@@ -6,13 +6,16 @@ const Advisor = require('../models/Advisor');
 exports.getAllAdvisors = async (req, res) => {
   try {
     const { faculty, department, isActive } = req.query;
-    let query = {};
+    let where = {};
 
-    if (faculty) query.faculty = faculty;
-    if (department) query.department = department;
-    if (isActive !== undefined) query.isActive = isActive === 'true';
+    if (faculty) where.faculty = faculty;
+    if (department) where.department = department;
+    if (isActive !== undefined) where.isActive = isActive === 'true';
 
-    const advisors = await Advisor.find(query).sort({ name: 1 });
+    const advisors = await prisma.advisor.findMany({
+      where,
+      orderBy: { name: 'asc' }
+    });
     
     res.json({
       success: true,
@@ -33,7 +36,9 @@ exports.getAllAdvisors = async (req, res) => {
 // @access  Private
 exports.getAdvisor = async (req, res) => {
   try {
-    const advisor = await Advisor.findById(req.params.id);
+    const advisor = await prisma.advisor.findUnique({
+      where: { id: parseInt(req.params.id) }
+    });
     
     if (!advisor) {
       return res.status(404).json({ 
@@ -60,7 +65,8 @@ exports.getAdvisor = async (req, res) => {
 // @access  Private (Admin)
 exports.createAdvisor = async (req, res) => {
   try {
-    const advisor = await Advisor.create(req.body);
+    const data = { ...req.body };
+    const advisor = await prisma.advisor.create({ data });
     
     res.status(201).json({
       success: true,
@@ -68,7 +74,7 @@ exports.createAdvisor = async (req, res) => {
       data: advisor
     });
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === 'P2002') {
       return res.status(400).json({ 
         success: false, 
         message: 'Advisor ID already exists' 
@@ -87,18 +93,12 @@ exports.createAdvisor = async (req, res) => {
 // @access  Private (Admin)
 exports.updateAdvisor = async (req, res) => {
   try {
-    const advisor = await Advisor.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
+    const data = { ...req.body };
     
-    if (!advisor) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Advisor not found' 
-      });
-    }
+    const advisor = await prisma.advisor.update({
+      where: { id: parseInt(req.params.id) },
+      data
+    });
     
     res.json({
       success: true,
@@ -106,6 +106,12 @@ exports.updateAdvisor = async (req, res) => {
       data: advisor
     });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Advisor not found' 
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Error updating advisor',
@@ -119,20 +125,21 @@ exports.updateAdvisor = async (req, res) => {
 // @access  Private (Admin)
 exports.deleteAdvisor = async (req, res) => {
   try {
-    const advisor = await Advisor.findByIdAndDelete(req.params.id);
-    
-    if (!advisor) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Advisor not found' 
-      });
-    }
+    await prisma.advisor.delete({
+      where: { id: parseInt(req.params.id) }
+    });
     
     res.json({
       success: true,
       message: 'Advisor deleted successfully'
     });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Advisor not found' 
+      });
+    }
     res.status(500).json({ 
       success: false, 
       message: 'Error deleting advisor',

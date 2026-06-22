@@ -1,7 +1,7 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const prisma = require('./prismaClient');
 
 // Load environment variables
 dotenv.config();
@@ -13,13 +13,10 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/student_database', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-.then(() => console.log('✅ Connected to MongoDB'))
-.catch((err) => console.error('❌ MongoDB connection error:', err));
+// Check DB Connection
+prisma.$connect()
+  .then(() => console.log('✅ Connected to MySQL Database (Prisma)'))
+  .catch((err) => console.error('❌ Database connection error:', err));
 
 // Import Routes
 const authRoutes = require('./routes/auth.routes');
