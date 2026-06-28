@@ -9,41 +9,21 @@ dotenv.config();
 
 const app = express();
 
-// CORS Configuration — รองรับ Netlify + localhost
-const allowedOrigins = [
-  'https://student-dadabase.netlify.app',
-  'https://student-database.netlify.app',
-  'http://localhost:3000',
-  'http://localhost:5173',
-  'http://localhost:5174',
-];
-
-// เพิ่ม CORS_ORIGIN จาก env ถ้ามี
-if (process.env.CORS_ORIGIN) {
-  allowedOrigins.push(process.env.CORS_ORIGIN);
-}
-
-app.use(cors({
-  origin: (origin, callback) => {
-    // อนุญาต requests ที่ไม่มี origin (Postman, curl, mobile apps)
-    if (!origin) return callback(null, true);
-    // อนุญาต Netlify ทุก subdomain
-    if (origin.endsWith('.netlify.app') || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    callback(new Error(`CORS policy: origin ${origin} not allowed`));
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  optionsSuccessStatus: 200,
-}));
-
-// Handle preflight OPTIONS requests
-app.options('*', cors());
+// CORS Configuration — อนุญาตทุก origin (ปลอดภัยเพราะใช้ JWT Header ไม่ใช่ Cookie)
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.header('Access-Control-Allow-Credentials', 'true');
+  res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS,PATCH');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
 
 
 // Check DB Connection & Auto Seed
