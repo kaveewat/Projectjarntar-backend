@@ -75,16 +75,28 @@ exports.getStudent = async (req, res) => {
 exports.createStudent = async (req, res) => {
   try {
     // If req.body contains relations or needs int casting, we might need to adjust here.
-    // For now, we assume body perfectly matches the schema data.
     const data = { ...req.body };
     if (data.year) data.year = parseInt(data.year);
     if (data.userId) data.userId = parseInt(data.userId);
 
-    const student = await prisma.student.create({ data });
+    let student;
+    if (req.query.upsert === 'true' && data.student_id) {
+      student = await prisma.student.upsert({
+        where: { student_id: data.student_id },
+        update: {
+          first_name: data.first_name,
+          last_name: data.last_name,
+          department: data.department,
+        },
+        create: data
+      });
+    } else {
+      student = await prisma.student.create({ data });
+    }
     
     res.status(201).json({
       success: true,
-      message: 'Student created successfully',
+      message: 'Student processed successfully',
       data: student
     });
   } catch (error) {
