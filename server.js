@@ -73,6 +73,7 @@ const projectRoutes = require('./routes/project.routes');
 const advisorRoutes = require('./routes/advisor.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
 const importExportRoutes = require('./routes/importExport.routes');
+const scrapeRoutes = require('./routes/scrape.routes');
 
 // Use Routes
 app.use('/api/auth', authRoutes);
@@ -82,6 +83,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/data', importExportRoutes);
+app.use('/api/scrape', scrapeRoutes);
 
 // Root route
 app.get('/', (req, res) => {
