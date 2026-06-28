@@ -35,7 +35,7 @@ async function fetchFacultyGroups() {
     responseType: 'arraybuffer',
   });
 
-  const html = iconv.decode(Buffer.from(response.data), 'windows-874');
+  const html = Buffer.from(response.data).toString('utf-8');
   const $ = cheerio.load(html);
   const groups = [];
 
