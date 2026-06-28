@@ -38,8 +38,8 @@ model Student {
   phone       String?
   status      String    @default("Active") // 'Active', 'Graduated', 'Suspended'
   
-  userId      Int       @unique
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int?      @unique
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   // Many-to-Many
   projects    GraduateProject[] @relation("ProjectStudents")
@@ -67,8 +67,8 @@ model Alumni {
   employment_status    String?   @default("employed") // 'employed', 'seeking', 'studying', 'entrepreneur', 'other'
   interested_job_types Json?
 
-  userId               Int       @unique
-  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId               Int?      @unique
+  user                 User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
