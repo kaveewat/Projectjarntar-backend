@@ -9,26 +9,38 @@ dotenv.config();
 
 const app = express();
 
-// CORS Configuration
+// CORS Configuration — รองรับ Netlify + localhost
 const allowedOrigins = [
   'https://student-dadabase.netlify.app',
+  'https://student-database.netlify.app',
   'http://localhost:3000',
   'http://localhost:5173',
-  process.env.CORS_ORIGIN,
-].filter(Boolean);
+  'http://localhost:5174',
+];
+
+// เพิ่ม CORS_ORIGIN จาก env ถ้ามี
+if (process.env.CORS_ORIGIN) {
+  allowedOrigins.push(process.env.CORS_ORIGIN);
+}
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (mobile apps, Postman, curl)
+    // อนุญาต requests ที่ไม่มี origin (Postman, curl, mobile apps)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error(`CORS policy: origin ${origin} not allowed`));
+    // อนุญาต Netlify ทุก subdomain
+    if (origin.endsWith('.netlify.app') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
     }
+    callback(new Error(`CORS policy: origin ${origin} not allowed`));
   },
   credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 200,
 }));
+
+// Handle preflight OPTIONS requests
+app.options('*', cors());
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
