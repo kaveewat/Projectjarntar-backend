@@ -1,5 +1,6 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
+const iconv = require('iconv-lite');
 
 // สาขาวิชาของคณะศิลปศาสตร์และวิทยาศาสตร์
 const FACULTY_NAME = 'คณะศิลปศาสตร์และวิทยาศาสตร์';
@@ -31,11 +32,10 @@ function isFacultyDepartment(programName) {
 async function fetchFacultyGroups() {
   const response = await axios.get(GROUPS_URL, {
     timeout: 15000,
-    headers: { 'Accept-Charset': 'UTF-8' },
     responseType: 'arraybuffer',
   });
 
-  const html = Buffer.from(response.data).toString('utf-8');
+  const html = iconv.decode(Buffer.from(response.data), 'windows-874');
   const $ = cheerio.load(html);
   const groups = [];
 
@@ -60,11 +60,10 @@ async function fetchStudentsFromGroup(groupId, department) {
   try {
     const response = await axios.get(`${STUDENTS_URL}?id_group=${groupId}`, {
       timeout: 15000,
-      headers: { 'Accept-Charset': 'UTF-8' },
       responseType: 'arraybuffer',
     });
 
-    const html = Buffer.from(response.data).toString('utf-8');
+    const html = iconv.decode(Buffer.from(response.data), 'windows-874');
     const $ = cheerio.load(html);
     const students = [];
 
