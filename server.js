@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const prisma = require('./prismaClient');
+const bcrypt = require('bcryptjs');
 
 // Load environment variables
 dotenv.config();
@@ -33,9 +34,35 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 
-// Check DB Connection
+// Check DB Connection & Auto Seed
 prisma.$connect()
-  .then(() => console.log('✅ Connected to MySQL Database (Prisma)'))
+  .then(async () => {
+    console.log('✅ Connected to MySQL Database (Prisma)');
+    // Auto-seed default accounts if not exist
+    try {
+      const roles = ['admin', 'advisor', 'student', 'alumni'];
+      for (const role of roles) {
+        const username = `${role}1`;
+        const existing = await prisma.user.findUnique({ where: { username } });
+        if (!existing) {
+          const hashedPassword = await bcrypt.hash('password123', 10);
+          await prisma.user.create({
+            data: {
+              username,
+              email: `${username}@example.com`,
+              password: hashedPassword,
+              role,
+              firstName: 'Test',
+              lastName: role.charAt(0).toUpperCase() + role.slice(1),
+            }
+          });
+          console.log(`✅ Created default user: ${username} / password123`);
+        }
+      }
+    } catch (seedErr) {
+      console.error('⚠️ Seed error (non-fatal):', seedErr.message);
+    }
+  })
   .catch((err) => console.error('❌ Database connection error:', err));
 
 // Import Routes
