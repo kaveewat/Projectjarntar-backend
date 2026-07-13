@@ -10,7 +10,7 @@ exports.getAllAdvisors = async (req, res) => {
 
     if (faculty) where.faculty = faculty;
     if (department) where.department = department;
-    if (isActive !== undefined) where.isActive = isActive === 'true';
+    if (isActive !== undefined && isActive !== '') where.isActive = isActive === 'true';
 
     const advisors = await prisma.advisor.findMany({
       where,
