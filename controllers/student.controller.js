@@ -79,6 +79,26 @@ exports.createStudent = async (req, res) => {
     if (data.year) data.year = parseInt(data.year);
     if (data.userId) data.userId = parseInt(data.userId);
 
+    // --- สร้างบัญชีผู้ใช้สำหรับการล็อกอินอัตโนมัติ (ถ้ายืนยันจาก AI Track หรือ API) ---
+    if (data.student_id) {
+      const existingUser = await prisma.user.findUnique({ where: { username: data.student_id } });
+      if (!existingUser) {
+        const bcrypt = require('bcryptjs');
+        const defaultPassword = await bcrypt.hash('password123', 10);
+        await prisma.user.create({
+          data: {
+            username: data.student_id,
+            email: data.email || `${data.student_id}@example.com`,
+            password: defaultPassword,
+            role: 'student',
+            firstName: data.first_name || data.student_id,
+            lastName: data.last_name || ''
+          }
+        });
+      }
+    }
+    // -----------------------------------------------------------------
+
     let student;
     if (req.query.upsert === 'true' && data.student_id) {
       student = await prisma.student.upsert({

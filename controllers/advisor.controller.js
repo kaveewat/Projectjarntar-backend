@@ -66,6 +66,36 @@ exports.getAdvisor = async (req, res) => {
 exports.createAdvisor = async (req, res) => {
   try {
     const data = { ...req.body };
+
+    // --- สร้างบัญชีผู้ใช้สำหรับการล็อกอินอัตโนมัติ (ถ้ายืนยันจาก AI Track หรือ API) ---
+    if (data.advisor_id) {
+      const existingUser = await prisma.user.findUnique({ where: { username: data.advisor_id } });
+      if (!existingUser) {
+        const bcrypt = require('bcryptjs');
+        const defaultPassword = await bcrypt.hash('password123', 10);
+        
+        let firstName = data.name || data.advisor_id;
+        let lastName = '';
+        if (data.name && data.name.includes(' ')) {
+           const parts = data.name.split(' ');
+           firstName = parts[0];
+           lastName = parts.slice(1).join(' ');
+        }
+
+        await prisma.user.create({
+          data: {
+            username: data.advisor_id,
+            email: data.email || `${data.advisor_id.toLowerCase()}@example.com`,
+            password: defaultPassword,
+            role: 'advisor',
+            firstName: firstName,
+            lastName: lastName
+          }
+        });
+      }
+    }
+    // -----------------------------------------------------------------
+
     const advisor = await prisma.advisor.create({ data });
     
     res.status(201).json({
